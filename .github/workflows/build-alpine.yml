@@ -98,7 +98,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: get artifact from Actions and release
         env: 
-          GH_TOKENS: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKENS: ${{ github.token }}
         run: |
           gh release create "${{ github.ref_name }}" --generate-notes
           

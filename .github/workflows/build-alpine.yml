@@ -14,7 +14,7 @@ jobs:
     name: Build and test (Alpine)
     runs-on: ubuntu-latest
     container:
-      image: registry.gitlab.com/qemu-project/qemu/alpine:latest
+      image: registry.gitlab.com/qemu-project/qemu/qemu/alpine:latest
     env:
       TARGETS: aarch64-softmmu
       CONFIGURE_ARGS: --enable-docs --enable-trace-backends=log,simple,syslog

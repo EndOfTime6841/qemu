@@ -60,6 +60,11 @@ jobs:
           scripts/git-submodule.sh update roms/SLOF
           build/pyvenv/bin/meson subprojects download $(cd build/subprojects && echo *)
           cd build
+          # The EDK2 variable-store template is smaller than the 64 MiB
+          # pflash device used by the aarch64 virt BIOS qtests. Pad it to
+          # the device size; this is blank writable NVRAM, not the VM disk.
+          test -f pc-bios/edk2-arm-vars.fd
+          truncate -s 64M pc-bios/edk2-arm-vars.fd
           find . -type f -exec touch {} +
           make NINJA=":" check-unit check-qtest
 

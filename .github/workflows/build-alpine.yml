@@ -1,0 +1,126 @@
+name: Alpine build
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TARGETS: avr-softmmu loongarch64-softmmu mips64-softmmu mipsel-softmmu
+  CONFIGURE_ARGS: --enable-docs --enable-trace-backends=log,simple,syslog
+
+jobs:
+  build-system-alpine:
+    name: Build (Alpine)
+    runs-on: ubuntu-latest
+    container:
+      image: registry.gitlab.com/qemu-project/qemu/alpine:latest
+    steps:
+      # The GitLab Alpine CI image is musl-based, so check out with git rather
+      # than using actions/checkout (whose Node runtime expects glibc).
+      - name: Check out source
+        shell: sh
+        run: |
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+          git submodule update --init --recursive
+
+      - name: Configure and build
+        shell: sh
+        run: |
+          export JOBS="$(( $(nproc) + 1 ))"
+          export CCACHE_BASEDIR="$(pwd)"
+          export CCACHE_DIR="$CCACHE_BASEDIR/ccache"
+          export CCACHE_MAXSIZE="500M"
+          export PATH="$CCACHE_WRAPPERSDIR:$PATH"
+
+          mkdir build
+          cd build
+          ccache --zero-stats
+          ../configure --enable-werror --disable-docs --enable-fdt=system \
+            --target-list="${TARGETS}" ${CONFIGURE_ARGS} || {
+              cat config.log meson-logs/meson-log.txt
+              exit 1
+            }
+          make -j"$JOBS"
+          make -j"$JOBS" check-build
+          ccache --show-stats
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpine-build
+          path: |
+            build/
+            .git-submodule-status
+          retention-days: 2
+
+  check-system-alpine:
+    name: Unit and qtest (Alpine)
+    needs: build-system-alpine
+    runs-on: ubuntu-latest
+    container:
+      image: registry.gitlab.com/qemu-project/qemu/alpine:latest
+    steps:
+      - name: Check out source
+        shell: sh
+        run: |
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+          git submodule update --init --recursive
+
+      - name: Download build
+        uses: actions/download-artifact@v4
+        with:
+          name: alpine-build
+          path: .
+
+      - name: Prepare and test
+        shell: sh
+        run: |
+          scripts/git-submodule.sh update roms/SLOF
+          build/pyvenv/bin/meson subprojects download $(cd build/subprojects && echo *)
+          cd build
+          find . -type f -exec touch {} +
+          make NINJA=":" check-unit check-qtest
+
+  functional-system-alpine:
+    name: Functional tests (Alpine)
+    needs: build-system-alpine
+    runs-on: ubuntu-latest
+    container:
+      image: registry.gitlab.com/qemu-project/qemu/alpine:latest
+    steps:
+      - name: Check out source
+        shell: sh
+        run: |
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+          git submodule update --init --recursive
+
+      - name: Download build
+        uses: actions/download-artifact@v4
+        with:
+          name: alpine-build
+          path: .
+
+      - name: Prepare and run functional tests
+        shell: sh
+        env:
+          QEMU_TEST_ALLOW_UNTRUSTED_CODE: "1"
+        run: |
+          scripts/git-submodule.sh update roms/SLOF
+          build/pyvenv/bin/meson subprojects download $(cd build/subprojects && echo *)
+          cd build
+          find . -type f -exec touch {} +
+          make NINJA=":" check-functional

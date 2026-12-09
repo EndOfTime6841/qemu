@@ -16,7 +16,7 @@ jobs:
     container:
       image: registry.gitlab.com/qemu-project/qemu/alpine:latest
     env:
-      TARGETS: avr-softmmu loongarch64-softmmu mips64-softmmu mipsel-softmmu
+      TARGETS: aarch64-softmmu
       CONFIGURE_ARGS: --enable-docs --enable-trace-backends=log,simple,syslog
       QEMU_TEST_ALLOW_UNTRUSTED_CODE: "1"
     steps:

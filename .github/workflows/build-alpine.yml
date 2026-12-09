@@ -17,7 +17,7 @@ jobs:
       image: registry.gitlab.com/qemu-project/qemu/qemu/alpine:latest
     env:
       TARGETS: aarch64-softmmu
-      CONFIGURE_ARGS: --enable-docs --disable-werror --enable-trace-backends=log,simple,syslog
+      CONFIGURE_ARGS: --enable-docs --disable-werror --disable-spice --enable-trace-backends=log,simple,syslog
       QEMU_TEST_ALLOW_UNTRUSTED_CODE: "1"
     steps:
       # Avoid JavaScript-based checkout actions in the musl-based Alpine

@@ -26,6 +26,8 @@ jobs:
         shell: sh
         run: |
           git init .
+          # The container runs as a different UID from the GitHub Actions runner.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git fetch --depth=1 origin "${GITHUB_SHA}"
           git checkout --detach FETCH_HEAD
